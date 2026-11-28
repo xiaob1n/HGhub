@@ -289,6 +289,9 @@ impl PluginManager {
                 text: utf8(bytes)?,
                 final_location: meta["url"].as_str().unwrap_or(location).into(),
             })
+        } else if self.remote_imports_only {
+            // 在实际读取边界统一拦截，更新、订阅与并发替换均不能绕过此限制。
+            Err(PluginError::invalid("服务器只允许 HTTP(S) 导入与更新来源"))
         } else if location.starts_with("content://") {
             let reader = self
                 .document_reader

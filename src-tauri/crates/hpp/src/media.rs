@@ -111,6 +111,29 @@ fn stream_choices(playback: &Value) -> Value {
         .collect::<Vec<_>>())
 }
 impl MediaSessions {
+    /// 服务器切换全局解码能力前，暂停、预备和图片会话同样必须计入。
+    pub fn has_sessions(&self) -> bool {
+        self.sessions
+            .lock()
+            .unwrap()
+            .values()
+            .any(|session| !session.cancel.is_cancelled())
+    }
+    /// 服务器将资源挂到已认证的同源路由，不再向远程浏览器返回 loopback 地址。
+    /// 必须在首次登记媒体前调用，桌面端仍由 start 自动启动本机传输。
+    pub fn http_router(manager: &Arc<PluginManager>) -> Result<Router> {
+        manager
+            .sessions
+            .base
+            .set(String::new())
+            .map_err(|_| PluginError::internal("媒体传输已经初始化"))?;
+        Ok(Router::new()
+            .route(
+                "/hpp/:session/:resource",
+                get(serve_resource).head(serve_resource),
+            )
+            .with_state((Arc::downgrade(manager), false)))
+    }
     pub fn has_playback(&self) -> bool {
         self.sessions
             .lock()
@@ -163,7 +186,7 @@ impl MediaSessions {
                         "/hpp/:session/:resource",
                         get(serve_resource).head(serve_resource).options(preflight),
                     )
-                    .with_state(weak);
+                    .with_state((weak, true));
                 tokio::spawn(async move {
                     let _ = axum::serve(listener, router)
                         .with_graceful_shutdown(shutdown.cancelled_owned())
@@ -742,7 +765,7 @@ fn cors(mut r: Response<Body>) -> Response<Body> {
     r
 }
 async fn serve_resource(
-    State(weak): State<Weak<PluginManager>>,
+    State((weak, loopback)): State<(Weak<PluginManager>, bool)>,
     Path((id, index)): Path<(String, usize)>,
     Query(query): Query<HashMap<String, String>>,
     method: Method,
@@ -819,7 +842,7 @@ async fn serve_resource(
         Ok(Response::from_parts(parts, Body::from_stream(stream)))
     }
     .await;
-    cors(result.unwrap_or_else(|e| {
+    let response = result.unwrap_or_else(|e| {
         Response::builder()
             .status(match e.code.as_str() {
                 "NOT_FOUND" => 404,
@@ -831,7 +854,13 @@ async fn serve_resource(
             .header("content-type", "text/plain; charset=utf-8")
             .body(Body::from(e.message))
             .unwrap()
-    }))
+    });
+    // 原生 WebView 的跨源 loopback 才需要 CORS；服务器路由只允许同源访问。
+    if loopback {
+        cors(response)
+    } else {
+        response
+    }
 }
 async fn proxy(
     manager: &Arc<PluginManager>,

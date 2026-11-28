@@ -16,6 +16,8 @@
 
 宿主按插件和 HTTPS origin 隔离网页登录会话，并处理后续响应的 `Set-Cookie`。`hg.cookies.get/set` 只访问普通 Cookie，页面的 localStorage 留在临时视图中。重新打开账号区时，`auth.getProfile` 可通过同一接口恢复账号显示。登出时在 `finally` 调用 `hg.cookies.clear({ url })` 清理该站点的本地会话。
 
+单人服务器入口不提供原生登录窗口，不声明 `webview`。不要把浏览器的新标签页当作能向服务器移交 Cookie 的 `hg.webview`；需要该能力且无法降级时声明 `requires`，由宿主明确标记不兼容。服务器运行时的 `platform` 反映宿主系统（通常为 `linux`），媒体能力仍由实际访问的浏览器探测，不能按服务器平台选择编码。
+
 ## 调用宿主
 
 | 用途 | 模块 | 注意事项 |

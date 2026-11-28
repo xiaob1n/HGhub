@@ -25,7 +25,10 @@
 | WebView 登录 | Windows、受支持的 Android 已接入 | 用户已在两端验证真实站点登录。Windows 可在登录后点窗口顶部的“关闭”返回插件，Android 模拟器保留数据重装后仍可显示账号昵称。两端另有原生同源隔离测试，认证表单、取消和预算暂停有离线回归覆盖 |
 | DASH/ASS | 可选未支持 | 不声明这些特性 |
 | 跨端/后台 | 未完成 | Windows 浏览器、Android 导入及单部真实 MP4 播放有证据 |
+| 单人浏览器服务器 | 开发版核心闭环已验证 | ARM64 Rust `cargo check/build --locked` 与前端镜像通过；ARM64 debug 二进制组装非 root 运行镜像，真实 HTTP/Edge 验证认证、Range/HEAD/416、HLS 密钥/MAP/SRT、MP4/HLS 解码与拖动、刷新、HTML/SVG 隔离、上传及重启持久化。非 ARM64 实机或正式 release 镜像验收；不支持原生网页登录、多账号或同时使用能力不同的播放端 |
 
 Windows 与 Android 的原生测试均覆盖同源 Cookie 和 localStorage。API 35 / WebView 110 在独立登录进程内使用新数据目录，通过主视图与连续两次登录的隔离测试。客户端按原生能力声明 `webview`。当前适配器要求 Windows WebView2 88 及以上，或 Android 28 及以上并支持 `GET_COOKIE_INFO`。
 
 细节见[实现说明](../plugin-protocol/IMPLEMENTATION.md)。
+
+服务器的部署、访问保护、数据目录及专项验证说明见[单人服务器部署](server.md)。服务器端保存插件与片库，各浏览器的界面偏好独立；浏览器负责实际解码，不根据服务器 CPU 推断播放能力。

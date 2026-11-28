@@ -2,8 +2,6 @@ import "../src/legacyRuntime";
 import "../src/index.css";
 import { createRoot } from "react-dom/client";
 import { StrictMode } from "react";
-import App from "../src/App";
-import { AppProvider } from "../src/store";
 
 
 // Replace only Tauri's IPC transport. Rust dispatcher, QuickJS, plugin network,
@@ -32,4 +30,7 @@ Object.assign(window, { __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener()
   const response = await fetch("/__hpp_test_ipc", { method: "POST", body: JSON.stringify(args) });
   const result = await response.json(); if (!result.ok) throw result.error; return result.value;
 }, transformCallback() { return 1; }, unregisterCallback() {}, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } } } });
+// 原生环境探测在模块加载时完成，先安装测试 IPC，再加载生产页面。
+const { default: App } = await import("../src/App");
+const { AppProvider } = await import("../src/store");
 createRoot(document.querySelector("#root")!).render(<StrictMode><AppProvider><App/></AppProvider></StrictMode>);

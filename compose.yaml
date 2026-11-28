@@ -1,0 +1,21 @@
+services:
+  hghub:
+    build: .
+    restart: unless-stopped
+    ports:
+      # 左侧是本机访问端口，右侧固定为容器内的 8080。
+      - 6969:8080
+    environment:
+      HGHUB_USERNAME: "root"
+      HGHUB_PASSWORD: "12345678901234567890"
+      # 必须与浏览器地址栏完全一致：改端口或改 localhost/127.0.0.1 时，这一行一起改。
+      HGHUB_PUBLIC_ORIGIN: "http://129.225.134.151:6969"
+    volumes:
+      - hghub-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  hghub-data:

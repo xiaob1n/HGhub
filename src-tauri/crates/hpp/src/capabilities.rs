@@ -25,7 +25,8 @@ pub struct MediaCapabilities {
 }
 
 impl MediaCapabilities {
-    pub(crate) fn validate(&self) -> Result<()> {
+    /// 原生 IPC 与服务器 HTTP 共用同一套播放能力约束。
+    pub fn validate(&self) -> Result<()> {
         if self.codecs.len() > 3
             || self.formats.len() > 2
             || self

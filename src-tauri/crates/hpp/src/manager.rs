@@ -68,6 +68,7 @@ pub struct PluginManager {
     media_capabilities: Mutex<crate::capabilities::MediaCapabilities>,
     root: PathBuf,
     document_reader: Option<Arc<dyn DocumentReader>>,
+    remote_imports_only: bool,
     web_login: Option<Arc<dyn crate::web_login::WebLoginProvider>>,
     plugins: tokio::sync::RwLock<BTreeMap<String, Arc<tokio::sync::Mutex<Installed>>>>,
     mutation: tokio::sync::Mutex<()>,
@@ -127,6 +128,7 @@ impl PluginManager {
             media_capabilities: Default::default(),
             root,
             document_reader: None,
+            remote_imports_only: false,
             web_login: None,
             plugins: tokio::sync::RwLock::new(plugins),
             mutation: tokio::sync::Mutex::new(()),
@@ -146,6 +148,11 @@ impl PluginManager {
     }
     pub fn with_document_reader(mut self, reader: Arc<dyn DocumentReader>) -> Self {
         self.document_reader = Some(reader);
+        self
+    }
+    /// 无用户文件授权的远程宿主只从 HTTP(S) 读取导入与更新来源。
+    pub fn remote_imports_only(mut self) -> Self {
+        self.remote_imports_only = true;
         self
     }
     pub async fn configure_media(

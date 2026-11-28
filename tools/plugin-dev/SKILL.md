@@ -23,6 +23,8 @@ For WebView login, offer a formless auth method when `hg.env.features.includes("
 
 Use hg.env.media and the supplied playback params.codecs; the client probes its WebView playback paths and reports a conservative codec intersection, which may be empty. Capability API results do not guarantee every profile or device playback. Headless/mock tests must inject media capabilities explicitly.
 
+服务器浏览器入口不声明 `webview`，不能用新标签页替代 Cookie 移交；不可降级时声明 `requires`。服务器平台通常为 `linux`，媒体能力仍来自访问端浏览器。网页可上传设备上的 UTF-8 JS、粘贴代码或导入 HTTP(S) 列表，不能读取服务器本地路径。部署与单全局能力快照限制见 references/server.md。
+
 Map user-facing failures to hg.PluginError; distinguish upstream rejection from changed successful response shapes. Keep logs free of credentials and signed URLs. Plugin logs, validation warnings and runtime errors share the host’s rate and ring limits; oversized details are truncated, and the log snapshot reports dropped lines. Use optional dispose() only for synchronous in-memory cleanup or logging. It has no active call scope, cannot perform I/O or start timers, is limited to one second, and is not guaranteed after a runtime fault. The host does not wait for a returned Promise.
 
 Return subtitles with their actual format, language, label, default and resource headers. The host converts declared SRT to UTF-8 VTT even when the server uses application/octet-stream. Encoding uses BOM, then response charset, otherwise UTF-8; unmarked legacy encodings are not guessed. ASS rendering remains unsupported. Verify subtitle selection on the target device separately from proxy tests.

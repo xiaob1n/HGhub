@@ -35,6 +35,8 @@ pnpm app:build       # 桌面应用构建与打包
 
 各平台配置位于 `src-tauri/tauri*.conf.json`。移动端及 macOS 开发需要相应平台的 SDK 和工具链。
 
+单人浏览器服务器使用独立的 `hghub-server` 入口，复用 HPP 核心，不需要 Tauri 图形环境。Docker ARM64 / x86_64 部署、访问保护、持久化和本地验证见[服务器部署指南](developers/server.md)。
+
 Android 构建另需 JDK 17、Android SDK / NDK 和 libclang。设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`，并让 `LIBCLANG_PATH` 指向 libclang 动态库所在目录；插件引擎会使用 NDK 头文件生成 Android 绑定。首次运行 `pnpm tauri android init --ci`，随后可用 `pnpm tauri android build --debug --target x86_64 --apk --ci` 构建模拟器安装包（ARM64 设备将目标改为 `aarch64`）。
 
 - exFAT 等不支持符号链接的文件系统需保留 `.npmrc` 中的 `node-linker=hoisted`；部分原生构建步骤仍可能受文件系统限制。

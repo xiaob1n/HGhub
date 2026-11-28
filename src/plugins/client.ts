@@ -1,5 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../host";
 import { probeMediaCapabilities } from "./mediaCapabilities";
+import { isNative } from "../environment";
 import type { PlaybackInfo, PlaybackServer, PluginFailure, PluginMeta, Codec, MediaFormat } from "./protocol";
 
 export interface InstalledPlugin {
@@ -43,7 +44,9 @@ export function onPluginAuthSuccess(listener: (id: string) => void) {
 }
 export async function pluginCommand<T>(action: string, params: Record<string, unknown> = {}, options: { notifyAuth?: boolean } = {}): Promise<T> {
   try {
-    await ensureMediaCapabilities();
+    // 首批业务请求共享登记任务；浏览器的取消/释放不能被登记冲突挡住。
+    // HTTP 仍逐次携带页面快照，因此登记成功不会让旧标签页绕过能力校验。
+    if (isNative || !["cancel", "media.release", "media.preload.cancel"].includes(action)) await ensureMediaCapabilities();
     const result = await invoke<T>("hpp_manage", { action, params });
     if (["updates.startup", "updates.tick", "updates.install"].includes(action) && (result as { changed?: boolean })?.changed) window.dispatchEvent(new Event("hpp.changed"));
     if (["updates.check", "updates.policy.set", "updates.install", "updates.dismiss", "subscriptions.save", "subscriptions.remove"].includes(action)) window.dispatchEvent(new Event("hpp.updates.changed"));

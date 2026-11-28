@@ -1,10 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../host";
 import { useEffect, useRef, useState } from "react";
 import { pluginCommand, pluginError, type InstalledPlugin } from "./client";
 import type { PluginFailure } from "./protocol";
 import { usePluginRequests } from "./usePluginRequests";
 import { useHost } from "./HostContext";
-import { platform } from "../environment";
+import { isNative, platform } from "../environment";
 
 interface ImportItem {
   key: string; id: string; name: string; description: string; version: string; source: string;
@@ -19,6 +19,8 @@ const newer = (next: string, current?: string) => {
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
   return false;
 };
+/* 协议限制：插件是 UTF-8 编码的单文件，大小不超过 2 MiB。 */
+const PLUGIN_FILE_MAX_BYTES = 2 * 1024 * 1024;
 
 export default function PluginDistribution({ plugins, reload }: { plugins: InstalledPlugin[]; reload: () => Promise<void> }) {
   const request = usePluginRequests();
@@ -30,6 +32,7 @@ export default function PluginDistribution({ plugins, reload }: { plugins: Insta
   const [report, setReport] = useState<Outcome[]>([]), [updates, setUpdates] = useState<UpdateStatus[]>([]);
   const [directoryFiles, setDirectoryFiles] = useState<{ name: string; location: string }[]>([]);
   const token = useRef<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (token.current) void pluginCommand("distribution.discard", { token: token.current }).catch(() => {}); }, []);
   const replacePreview = (next: Preview | null, changedOnly = false) => {
     if (token.current && token.current !== next?.token) void pluginCommand("distribution.discard", { token: token.current }).catch(() => {});
@@ -44,6 +47,30 @@ export default function PluginDistribution({ plugins, reload }: { plugins: Insta
     if (!locations.length) return;
     setReport([]); setUpdates([]);
     replacePreview(await request<Preview>("distribution.preview", { locations }));
+  };
+  /* 浏览器版没有本地文件系统选择器：文件在用户设备上读取后按源码导入，
+     单个文件失败只记入本次结果，不影响同批其余文件。 */
+  const importLocalFiles = async (files: File[]) => {
+    if (!files.length) return;
+    await run(async () => {
+      const items: Outcome[] = [];
+      for (const file of files) {
+        if (file.size > PLUGIN_FILE_MAX_BYTES) {
+          items.push({ key: file.name, id: file.name, error: { code: "INVALID_ARGUMENT", message: `${file.name} 超过 2 MiB 上限` } });
+          continue;
+        }
+        let code = "";
+        try { code = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); }
+        catch { items.push({ key: file.name, id: file.name, error: { code: "INVALID_ARGUMENT", message: `${file.name} 不是有效的 UTF-8 文本` } }); continue; }
+        try {
+          const plugin = await request<InstalledPlugin>("import", { code, allowDowngrade: downgrade, installOnly });
+          items.push({ key: plugin.meta.id, id: plugin.meta.id, plugin });
+        } catch (e) {
+          items.push({ key: file.name, id: file.name, error: { code: "INTERNAL", message: pluginError(e) } });
+        }
+      }
+      replacePreview(null); setUpdates([]); setReport(items); await reload();
+    });
   };
   const apply = () => run(async () => {
     if (!preview) return;
@@ -61,8 +88,18 @@ export default function PluginDistribution({ plugins, reload }: { plugins: Insta
       <button disabled={busy} onClick={() => void run(async () => { await request("updates.dismiss", { id: item.id }); await host.refreshUpdates(); })}>忽略更新 · {item.name}</button>
     </div>)}</section>}
     <section className="hpp-import"><div><h2>从网址导入插件或订阅列表</h2></div>
-      <form className="hpp-distribution-location" onSubmit={e => { e.preventDefault(); void run(() => readLocations([location.trim()])); }}>
-        <input aria-label="插件或列表地址" placeholder="HTTPS 地址或本地 manifest.json 完整路径" value={location} onChange={e => setLocation(e.target.value)} />
+      <form className="hpp-distribution-location" onSubmit={e => {
+        e.preventDefault();
+        const target = location.trim();
+        /* 浏览器版没有本地文件系统，地址只接受远程 HTTP(S) 链接，不把本地路径交给服务器 */
+        if (!isNative) {
+          let remote = false;
+          try { const url = new URL(target); remote = url.protocol === "https:" || url.protocol === "http:"; } catch { remote = false; }
+          if (!remote) { setError("浏览器版只支持 HTTP(S) 地址"); return; }
+        }
+        void run(() => readLocations([target]));
+      }}>
+        <input aria-label="插件或列表地址" placeholder={isNative ? "HTTPS 地址或本地 manifest.json 完整路径" : "HTTPS 地址"} value={location} onChange={e => setLocation(e.target.value)} />
         <button disabled={busy || !location.trim()}>读取列表或插件</button>
       </form>
       <div className="hpp-distribution-buttons"><label className="hpp-check"><input type="checkbox" checked={downgrade} disabled={busy} onChange={e => setDowngrade(e.target.checked)} />允许导入更低版本</label>
@@ -70,8 +107,15 @@ export default function PluginDistribution({ plugins, reload }: { plugins: Insta
       {busy && <button onClick={() => request.cancelAll()}>取消当前操作</button>}
     </section>
     <section className="plugin-local-import"><h2>本地文件与开发调试</h2>      <div className="hpp-distribution-buttons">
-        <button className="primary" disabled={busy} onClick={() => void run(async () => readLocations(await invoke<string[]>("pick_plugin_files")))}>选择插件文件</button>
-        {platform === "android" && <button disabled={busy} onClick={() => void run(async () => setDirectoryFiles(await invoke<{ name: string; location: string }[]>("pick_plugin_directory")))}>选择列表所在目录</button>}
+        {/* 浏览器版用 HTML 文件选择器读取用户设备上的插件文件，按钮外观沿用原样式 */}
+        {!isNative && <input ref={fileInput} type="file" accept=".js" multiple aria-hidden="true" tabIndex={-1}
+          style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
+          onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void importLocalFiles(files); }} />}
+        <button className="primary" disabled={busy} onClick={() => {
+          if (isNative) void run(async () => readLocations(await invoke<string[]>("pick_plugin_files")));
+          else fileInput.current?.click();
+        }}>选择插件文件</button>
+        {isNative && platform === "android" && <button disabled={busy} onClick={() => void run(async () => setDirectoryFiles(await invoke<{ name: string; location: string }[]>("pick_plugin_directory")))}>选择列表所在目录</button>}
         <button disabled={busy || !plugins.length} onClick={() => void run(async () => {
           setReport([]); const result = await request<{ preview: Preview; statuses: UpdateStatus[] }>("updates.check", { ids: plugins.map(p => p.meta.id) });
           replacePreview(result.preview.items.length ? result.preview : null); if (!result.preview.items.length) void pluginCommand("distribution.discard", { token: result.preview.token });

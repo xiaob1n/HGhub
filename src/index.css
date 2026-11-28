@@ -256,6 +256,9 @@ input[type="range"].hg-range::-webkit-slider-thumb { -webkit-appearance: none; w
    原生全屏时红绿灯被系统隐藏（is-native-fs），让位收回，避免留一条空白。 */
 .plat-macos .win-titlebar { padding-left: 84px; }
 .plat-macos .win-titlebar.is-native-fs { padding-left: 14px; }
+/* 浏览器版没有系统红绿灯，也不做原生全屏让位，收回 macOS 的预留空白。 */
+.win-root.is-browser .win-titlebar { padding-left: 14px; }
+.win-root.is-browser .hg-watch-heading { padding-left: 22px; }
 .plat-android .win-main,
 .plat-ios .win-main { background: var(--p-bg); overflow: hidden; }
 .win-page-in { animation: kf-page-in .26s cubic-bezier(.2,0,0,1) both; }

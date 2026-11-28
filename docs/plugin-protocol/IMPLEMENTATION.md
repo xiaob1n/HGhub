@@ -9,6 +9,16 @@
 
 ## 已落地
 
+### 单人服务器入口（开发版）
+
+`hghub-server` 通过 `server` 构建特性复用同一 HPP 宿主，提供受 HTTP Basic 认证保护的静态界面、同源命令与 `/hpp/` 媒体路由。桌面 loopback 入口不变，服务器不会把 `127.0.0.1` 地址返回给远程浏览器，也不向媒体添加跨源许可。媒体响应独立设置 sandbox CSP 与 nosniff，不把上游 HTML/SVG 当作应用脚本执行。
+
+服务器命令是应用内部适配，不改变插件方法、公开 TypeScript 类型或协议版本。HTTP 写入校验配置的公开 origin、Host 和客户端头；导入只接受用户上传源码或 HTTP(S) 地址，不能读取服务器本地路径。数据卷保留插件、Cookie、存储与片库；界面偏好仍留在各浏览器。
+
+服务器使用一个全局媒体能力快照。每个浏览器请求携带本页实际探测结果，同能力调用可以并发；切换能力与调用/会话创建互斥，有任何未释放的图片、暂停或预备会话时拒绝不同能力，而不是打断旧会话。取消与释放不受能力冲突阻碍。该入口不支持同时使用能力不同的客户端，也不提供原生 `webview` 登录或多账号隔离。部署与重启恢复见[服务器指南](../developers/server.md)。专项验证入口 `pnpm test:server`；实际执行结果及 ARM64 验收边界见[公开支持状态](../developers/status.md)，不得把 Windows 编译或浏览器结果写成 ARM64 设备验收。
+
+2026-11-28 已在 Docker Desktop 的 Linux ARM64 环境使用 Rust 1.90 完成锁定依赖的 check/build，并以 debug 二进制组装非 root 运行镜像。`HGHUB_TEST_IMAGE` / `HGHUB_TEST_PLATFORM=linux/arm64` 的服务器专项通过：真实 QuickJS、静态/API/媒体认证、同源与本机文件读取边界、Range/HEAD/416、HLS 多级清单与 AES-128 密钥/MAP、SRT 转换、MP4/HLS 实际浏览器解码与拖动、手动刷新、HTML/SVG 脚本隔离、上传坏文件隔离及重建后保留插件/存储/Cookie/收藏/进度。验证来源为本机合成影像，不代表所有第三方来源、ARM64 实机或正式 release 镜像均已验收。
+
 2026-11-28 偏好与本地片库：新增启动页面、首页自动播放开关、可留空的首页来源及分类卡片列数。非首页启动和未手动开始的禁用自动播放首页不发起首页内容与播放请求。桌面窗口保存普通逻辑尺寸与最大化状态，全屏/最小化不覆盖普通尺寸；Windows 原生测试窗口已验证普通尺寸、最大化恢复及全屏不覆盖尺寸。Chromium 67 实测确认搜索封面比例、倍速按钮居中及点击修复。
 
 内部 IPC `hpp_manage("library.history.remove", { items: [{ pluginId, mediaId }] })` 接受 1–500 个作品键；整批校验后原子删除这些作品全部分集的本地进度与 `lastProgress`，保留收藏、追更和关联来源。空批次、非法 ID 或超过上限返回 `INVALID_ARGUMENT`，不部分删除。此命令不属于插件 API，无需更改插件类型。验证入口：`content_library` Rust 测试与 `node scripts/test-plugins.mjs --preferences`；浏览器集成不替代 macOS/Linux/Android/iOS 设备验收。

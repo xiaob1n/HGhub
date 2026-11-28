@@ -49,3 +49,9 @@ docs/API.md
 /docs/todo.md
 /docs/plugin-protocol/HANDOFF.md
 /rules/
+
+# 大型改造的本地恢复索引，不进入交付产物。
+.slim/deepwork/
+
+# 非容器服务器的默认持久化目录。
+/data/

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useStore, type Tab } from "../store";
-import { APP_VERSION } from "../environment";
+import { APP_VERSION, isNative } from "../environment";
 import {
   IPin, IClose, IGrid, IGridF, IHome, IHomeF, IMinus, IMoon, IRestore, ISearch, ISettings, ISidebar, ICpu,
   ISquare, ISun, IUser, IUserF, Logo,
@@ -12,8 +12,14 @@ const appWindow = () => getCurrentWindow();
 export function PlaybackWindowActions() {
   const { platform } = useStore();
   const [pinned, setPinned] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState("");
-  useEffect(() => { let live = true; void appWindow().isAlwaysOnTop().then(v => { if(live) setPinned(v); }).catch(()=>{}); return()=>{live=false;}; }, []);
+  /* 浏览器版没有原生窗口，置顶状态无从读取，effect 内不触碰任何窗口 API */
+  useEffect(() => {
+    if (!isNative) return undefined;
+    let live = true; void appWindow().isAlwaysOnTop().then(v => { if(live) setPinned(v); }).catch(()=>{}); return()=>{live=false;};
+  }, []);
   const togglePin = async () => { setPending(true); setError(""); try { await appWindow().setAlwaysOnTop(!pinned); setPinned(!pinned); } catch { setError("窗口置顶设置失败，请重试"); } finally { setPending(false); } };
+  /* 浏览器版不显示置顶/最小化/关闭等原生窗口控件；提前返回放在全部 hook 之后，保持 hooks 顺序 */
+  if (!isNative) return null;
   return <div className="win-caption-buttons hg-watch-window-actions">
     {error&&<span role="status" className="hg-window-error">{error}</span>}
     <button aria-label={pinned?"取消窗口置顶":"窗口置顶"} aria-pressed={pinned} disabled={pending} onClick={()=>void togglePin()}><IPin size={17}/></button>
@@ -31,6 +37,8 @@ export function DesktopTitleBar({ collapsed, onToggle }: { collapsed: boolean; o
   const [nativeFs, setNativeFs] = useState(false);
 
   useEffect(() => {
+    /* 浏览器版没有原生窗口，尺寸与原生全屏状态无从同步，effect 内不调用窗口 API */
+    if (!isNative) return undefined;
     let un: (() => void) | undefined;
     const sync = () => {
       appWindow().isMaximized().then(setMaxed).catch(() => {});
@@ -44,7 +52,7 @@ export function DesktopTitleBar({ collapsed, onToggle }: { collapsed: boolean; o
 
   return (
     <header className={`win-titlebar ${nativeFs ? "is-native-fs" : ""}`} data-tauri-drag-region
-      onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button")) appWindow().toggleMaximize().catch(() => {}); }}>
+      onDoubleClick={(e) => { if (isNative && !(e.target as HTMLElement).closest("button")) appWindow().toggleMaximize().catch(() => {}); }}>
       <div className="win-wordmark" data-tauri-drag-region>
         <Logo size={24} />
         <span>HG<span className="win-wordmark-light">hub</span></span>
@@ -59,8 +67,8 @@ export function DesktopTitleBar({ collapsed, onToggle }: { collapsed: boolean; o
       <button className="win-caption-tool" aria-label="搜索" onClick={() => setTab("search")}>
         <ISearch size={17} strokeWidth={1.7} />
       </button>
-      {/* macOS 用系统自带的红绿灯（titleBarStyle: Overlay），不画自绘按钮 */}
-      {platform !== "macos" && (
+      {/* macOS 用系统自带的红绿灯（titleBarStyle: Overlay），不画自绘按钮；浏览器版没有原生窗口，也不显示这些控件 */}
+      {isNative && platform !== "macos" && (
         <div className="win-caption-buttons">
           <button aria-label="最小化" onClick={() => appWindow().minimize().catch(() => {})}><IMinus size={15} strokeWidth={1.5} /></button>
           <button aria-label={maxed ? "还原" : "最大化"} onClick={() => appWindow().toggleMaximize().catch(() => {})}>
@@ -122,7 +130,7 @@ export function DesktopRail({ collapsed }: { collapsed: boolean }) {
               <small>收藏与观看进度</small>
             </span>
           </button>
-          <span className="win-sidebar-version">HGhub for {platform === "macos" ? "macOS" : platform === "linux" ? "Linux" : "Windows"} {APP_VERSION}</span>
+          <span className="win-sidebar-version">{isNative ? `HGhub for ${platform === "macos" ? "macOS" : platform === "linux" ? "Linux" : "Windows"}` : "HGhub Web"} {APP_VERSION}</span>
         </div>
       </div>
     </nav>

@@ -16,4 +16,6 @@ HGhub 管理界面、播放、网络、隔离与本地片库；插件负责站�
 
 [协议总览](../plugin-protocol/README.md) · [完整宿主 API](../plugin-protocol/04-host-api.md) · [内容模型](../plugin-protocol/05-content-model.md) · [本地构建与部署](deployment.md)
 
+需要在 Linux ARM64 / x86_64 上私用浏览器播放器，见[单人服务器部署](server.md)；该入口与文档站部署相互独立。
+
 网站不发送分析数据、不加载第三方字体。下载内容只有公开协议、类型和虚构示例，不包含本机内容源或账号。
